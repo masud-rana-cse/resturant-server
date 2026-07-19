@@ -30,6 +30,8 @@ async function run() {
     const ProductCollection = client.db(dbName).collection("products");
     const UsersCollection = client.db(dbName).collection("users");
     const OrdersCollection = client.db(dbName).collection("orders");
+    const ReservationsCollection = client.db(dbName).collection("reservations");
+    const reviewsCollection = client.db(dbName).collection("reviews");
     //user related api
 
     app.post("/signUp", async (req, res) => {
@@ -345,6 +347,36 @@ async function run() {
       });
     });
 
+    app.post("/reservations", async (req, res) => {
+      const { type = "reservation", customerName, phone, message, items = [] } = req.body;
+
+      if (!customerName || !phone) {
+        return res.status(400).send({
+          success: false,
+          message: "Name and phone number are required",
+        });
+      }
+
+      const result = await ReservationsCollection.insertOne({
+        type,
+        customerName: customerName.trim(),
+        phone: phone.trim(),
+        message: message || "",
+        items: Array.isArray(items) ? items : [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      res.send({
+        success: true,
+        data: { insertedId: result.insertedId },
+        message:
+          type === "message"
+            ? "Message sent successfully"
+            : "Reservation request submitted successfully",
+      });
+    });
+
     // cart related api
     app.get("/cartItem", async (req, res) => {
       const getCartItem = await CartCollection.find({}).toArray();
@@ -619,6 +651,58 @@ async function run() {
         success: true,
         message: "Order status updated successfully",
       });
+    });
+
+    //reviews api
+    app.get("/reviews", async (req, res) => {
+      const getReviews = await reviewsCollection.find({}).toArray();
+      if (getReviews.length > 0) {
+        res.send({
+          success: true,
+          data: getReviews,
+          message: "Fetch all reviews",
+        });
+      }
+    });
+    app.post("/reviews", async (req, res) => {
+      const { name, email, rating, message } = req.body;
+
+      if (!name || !email || !rating) {
+        return res.status(400).send({
+          success: false,
+          message: "Name, email, and rating are required",
+        });
+      }
+
+      const result = await reviewsCollection.insertOne({
+        name,
+        email,
+        rating,
+        message: message || "",
+        createdAt: new Date(),
+      });
+
+      res.send({
+        success: true,
+        data: { insertedId: result.insertedId },
+        message: "Review added successfully",
+      });
+    });
+
+    app.get("/reviews/:productId", async (req, res) => {
+
+      const productId = req.params.productId;
+
+      const result = await reviewsCollection
+
+        .find({ productId })
+
+        .sort({ createdAt: -1 })
+
+        .toArray();
+
+      res.send(result);
+
     });
   } finally {
   }
